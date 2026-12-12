@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Angel SmartTrade Pro • Auto-Bot, Chat & Drag SL</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --primary: #3b5bfd;
+    --primary-dark: #2845e0;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #e2e8f0;
+    --green: #10b981;
+    --red: #ef4444;
+    --amber-bg: #fef3c7;
+    --amber-text: #b45309;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); padding-bottom: 74px; }
+
+  .topbar {
+    background: var(--card);
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand { font-weight: 800; font-size: 15px; color: var(--primary); display: flex; align-items: center; gap: 6px; }
+  .badge {
+    background: var(--amber-bg);
+    color: var(--amber-text);
+    font-size: 11px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    border: none;
+  }
+  .badge.live { background: #dcfce7; color: #15803d; }
+
+  .indices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 14px 4px; }
+  .idx-card {
+    background: var(--card);
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .idx-name { font-size: 11px; font-weight: 700; color: var(--muted); }
+  .idx-price { font-size: 15px; font-weight: 800; margin-top: 2px; }
+  .idx-chg { font-size: 11px; font-weight: 700; }
+  .up { color: var(--green); }
+  .down { color: var(--red); }
+
+  .page { display: none; padding: 10px 14px; }
+  .page.active { display: block; }
+
+  .chips { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 10px; }
+  .chip {
+    padding: 6px 13px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    background: var(--card);
+    color: var(--muted);
+    border: 1px solid var(--border);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+  input, select, textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 13px;
+    background: #f8fafc;
+    color: var(--text);
+    outline: none;
+  }
+  input:focus, select:focus { border-color: var(--primary); background: #fff; }
+  .btn {
+    background: var(--primary);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 14px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+    width: 100%;
+  }
+  .btn:active { background: var(--primary-dark); }
+  .btn-sm { width: auto; padding: 8px 14px; font-size: 12px; }
+  .btn-buy { background: var(--green); }
+  .btn-sell { background: var(--red); }
+
+  .card {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 13px;
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+  }
+  .card-title { font-size: 14px; font-weight: 800; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .field-label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+
+  .scrip-item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .scrip-sym { font-weight: 700; font-size: 14px; }
+  .scrip-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .scrip-right { text-align: right; }
+  .scrip-ltp { font-weight: 800; font-size: 15px; }
+  .trade-btns { display: flex; gap: 6px; margin-top: 6px; justify-content: flex-end; }
+  .mini-btn { border: none; border-radius: 6px; padding: 4px 10px; font-size: 11px; font-weight: 700; color: #fff; cursor: pointer; }
+
+  /* Chart & Bot Panel */
+  .chart-wrap {
+    position: relative;
+    background: #0f172a;
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 10px;
+    touch-action: none;
+  }
+  canvas { display: block; width: 100%; height: 245px; }
+  .sl-banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .bot-box {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 10px;
+    margin-bottom: 10px;
+  }
+  .bot-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .bot-status { font-size: 11px; color: #1e40af; font-weight: 600; }
+
+  /* Switch Toggle */
+  .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #cbd5e1; transition: .3s; border-radius: 24px; }
+  .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%; }
+  input:checked + .slider { background-color: var(--green); }
+  input:checked + .slider:before { transform: translateX(20px); }
+
+  /* Auto Chat Bot UI */
+  .chat-box {
+    height: 330px;
+    overflow-y: auto;
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .msg {
+    max-width: 84%;
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .msg-bot {
+    align-self: flex-start;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-bottom-left-radius: 2px;
+  }
+  .msg-user {
+    align-self: flex-end;
+    background: var(--primary);
+    color: #ffffff;
+    border-bottom-right-radius: 2px;
+  }
+  .msg-time { font-size: 9.5px; opacity: 0.7; margin-top: 3px; display: block; }
+  .quick-prompts { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; padding-bottom: 2px; }
+  .qp-btn {
+    background: #e0e7ff;
+    color: #1e40af;
+    border: none;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  /* Bottom Nav */
+  .bottom-nav {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--card);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    padding: 6px 0 8px;
+    z-index: 30;
+  }
+  .nav-btn {
+    background: none;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 9.5px;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .nav-btn.active { color: var(--primary); }
+  .nav-icon { font-size: 15px; }
+  .empty { text-align: center; color: var(--muted); font-size: 13px; padding: 20px 10px; }
+</style>
+</head>
+<body>
+
+  <div class="topbar">
+    <div class="brand">⚡ Angel SmartTrade Pro</div>
+    <button id="modeBadge" class="badge" onclick="switchTab('journal')">Demo Mode • API Setup</button>
+  </div>
+
+  <div class="indices">
+    <div class="idx-card">
+      <div>
+        <div class="idx-name">NIFTY 50</div>
+        <div id="niftyPrice" class="idx-price up">24,812.45</div>
+      </div>
+      <div id="niftyChg" class="idx-chg up">+0.64%</div>
+    </div>
+    <div class="idx-card">
+      <div>
+        <div class="idx-name">BANK NIFTY</div>
+        <div id="bnfPrice" class="idx-price down">53,190.10</div>
+      </div>
+      <div id="bnfChg" class="idx-chg down">-0.21%</div>
+    </div>
+  </div>
+
+  <!-- TAB 1: WATCHLIST -->
+  <div id="tab-watchlist" class="page active">
+    <div class="chips">
+      <div class="chip active" onclick="filterWatchlist('ALL', this)">Watchlist 1</div>
+      <div class="chip" onclick="filterWatchlist('NFO', this)">F&amp;O</div>
+      <div class="chip" onclick="filterWatchlist('MCX', this)">MCX</div>
+      <div class="chip" onclick="filterWatchlist('NSE', this)">Intraday</div>
+    </div>
+
+    <div class="search-row">
+      <input id="searchInput" type="text" placeholder="Search symbol (e.g. CRUDEOILM, NIFTY)..." oninput="renderWatchlist()">
+      <button class="btn btn-sm" onclick="fetchOrSimulateTicks()">↻ LTP</button>
+    </div>
+
+    <div id="watchlistContainer"></div>
+
+    <div class="card">
+      <div class="card-title">+ Add Custom SmartAPI Scrip</div>
+      <div class="grid-2">
+        <div>
+          <span class="field-label">Trading Symbol</span>
+          <input id="inSymbol" type="text" placeholder="e.g., CRUDEOILM">
+        </div>
+        <div>
+          <span class="field-label">Symbol Token</span>
+          <input id="inToken" type="text" placeholder="e.g., 438501">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <span class="field-label">Exchange</span>
+          <select id="inExchange">
+            <option value="NSE">NSE</option>
+            <option value="NFO">NFO (F&amp;O)</option>
+            <option value="MCX">MCX</option>
+            <option value="BSE">BSE</option>
+          </select>
+        </div>
+        <div>
+          <span class="field-label">Lot Size</span>
