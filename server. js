@@ -1,0 +1,77 @@
+const express = require('express');
+const cors = require('cors');
+const { SmartAPI } = require('smartapi-javascript');
+const speakeasy = require('speakeasy');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+
+let smartApi = null;
+let sessionJwt = null;
+
+app.get('/', (req, res) => {
+  res.json({ status: 'OK', message: 'Angel One SmartAPI Bridge is running' });
+});
+
+app.post('/api/login', async (req, res) => {
+  try {
+    const { clientcode, apikey, mpin, totp } = req.body;
+    const token = speakeasy.totp({ secret: totp, encoding: 'base32' });
+    smartApi = new SmartAPI({ api_key: apikey });
+    const session = await smartApi.generateSession(clientcode, mpin, token);
+
+    if (session && session.status) {
+      sessionJwt = session.data.jwtToken;
+      return res.json({ status: true, message: 'Connected to Angel One' });
+    }
+    return res.json({ status: false, message: session.message || 'Auth failed' });
+  } catch (err) {
+    res.status(500).json({ status: false, message: err.message });
+  }
+});
+
+app.post('/api/ltp', async (req, res) => {
+  if (!smartApi || !sessionJwt) return res.json({ status: false });
+  try {
+    const { scrips } = req.body;
+    const quotes = {};
+    for (const s of scrips) {
+      const data = await smartApi.getLTP({
+        exchange: s.exchange,
+        tradingsymbol: s.symbol || '',
+        symboltoken: s.token
+      });
+      if (data && data.data && data.data.ltp) {
+        quotes[s.token] = data.data.ltp;
+      }
+    }
+    res.json({ status: true, quotes });
+  } catch (err) {
+    res.json({ status: false, message: err.message });
+  }
+});
+
+app.post('/api/order', async (req, res) => {
+  if (!smartApi || !sessionJwt) return res.status(401).json({ status: false, message: 'Not logged in' });
+  try {
+    const { tradingsymbol, symboltoken, transactiontype, exchange, quantity } = req.body;
+    const orderResp = await smartApi.placeOrder({
+      variety: 'NORMAL',
+      tradingsymbol,
+      symboltoken,
+      transactiontype,
+      exchange,
+      ordertype: 'MARKET',
+      producttype: 'INTRADAY',
+      duration: 'DAY',
+      quantity: String(quantity)
+    });
+    res.json({ status: true, data: orderResp });
+  } catch (err) {
+    res.status(500).json({ status: false, message: err.message });
+  }
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => console.log(`Angel One Live Bridge running on port ${PORT}`));
